@@ -1,0 +1,52 @@
+services:
+  db:
+    image: postgres:latest
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: aihub
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d aihub"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    networks:
+      - aihub
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8111:8111"
+    command: ["/usr/local/bin/aihub"]
+    restart: unless-stopped
+    networks:
+      - aihub
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+  # Optional: a simple DB UI
+  # adminer:
+  #   image: adminer
+  #   ports: ["8081:8080"]
+  #   depends_on:
+  #     db:
+  #       condition: service_healthy
+
+volumes:
+  pgdata:
+
+networks:
+  aihub:
+    external: true
+    driver: bridge
+    name: aihub
